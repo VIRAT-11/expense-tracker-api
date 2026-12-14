@@ -1,17 +1,19 @@
 import sqlite3
-from fastapi import FastAPI , HTTPException
+
+from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
 app = FastAPI()
-DB_NAME="expense.db"
+DB_NAME = "expense.db"
 
 
 class Expense(BaseModel):
-    title : str
-    amount : float
-    category : str
-    date : str | None 
-    
+    title: str
+    amount: float
+    category: str
+    date: str | None = None
+
+
 def is_valid_amount(amount: int | float) -> bool:
     return amount > 0
 
@@ -20,26 +22,30 @@ def build_by_category(rows) -> dict:
     result = {}
     for row in rows:
         result[row["category"]] = row["total"]
-    return result 
+    return result
+
 
 def get_connection():
-    conn=sqlite3.connect(DB_NAME)
-    conn.row_factory=sqlite3.Row
+    conn = sqlite3.connect(DB_NAME)
+    conn.row_factory = sqlite3.Row
     return conn
 
+
 def init_db():
-    conn=get_connection()
+    conn = get_connection()
     conn.execute("""
-        CREATE TABLE IF NOT EXISTS expenses(
+        CREATE TABLE IF NOT EXISTS expenses (
             id INTEGER PRIMARY KEY,
             title TEXT NOT NULL,
-            amount INTEGER NOT NULL,
+            amount REAL NOT NULL,
             category TEXT,
-            date TEXT  
-        )""")
+            date TEXT
+        )
+    """)
     conn.commit()
     conn.close()
-    
+
+
 init_db()
 
 
@@ -51,13 +57,14 @@ def create_expense(expense: Expense):
     conn = get_connection()
     cur = conn.cursor()
     cur.execute(
-        "INSERT INTO expenses (title, amount, category ,date) VALUES (?,?, ?, ?)",
-        (expense.title, expense.amount, expense.category , expense.date),
+        "INSERT INTO expenses (title, amount, category, date) VALUES (?, ?, ?, ?)",
+        (expense.title, expense.amount, expense.category, expense.date),
     )
     conn.commit()
     expense_id = cur.lastrowid
     conn.close()
     return {"expense_id": expense_id, "title": expense.title}
+
 
 @app.get("/expenses")
 def list_expenses(category: str | None = None):
@@ -71,6 +78,7 @@ def list_expenses(category: str | None = None):
     conn.close()
     return [dict(row) for row in rows]
 
+
 @app.get("/expenses/{expense_id}")
 def get_expense(expense_id: int):
     conn = get_connection()
@@ -82,18 +90,19 @@ def get_expense(expense_id: int):
         raise HTTPException(status_code=404, detail="Expense not found")
     return dict(row)
 
+
 @app.put("/expenses/{expense_id}")
 def update_expense(expense_id: int, expense: Expense):
-    if expense.amount <= 0:
+    if not is_valid_amount(expense.amount):
         raise HTTPException(status_code=400, detail="Amount must be greater than 0")
 
     conn = get_connection()
     cur = conn.cursor()
     cur.execute(
-        "UPDATE expenses SET title = ?, amount = ?, category = ? , date=? WHERE id = ?",
-        (expense.title, expense.amount, expense.category, expense.date , expense_id),
+        "UPDATE expenses SET title = ?, amount = ?, category = ?, date = ? WHERE id = ?",
+        (expense.title, expense.amount, expense.category, expense.date, expense_id),
     )
-    updated = cur.rowcount      # how many rows changed
+    updated = cur.rowcount
     conn.commit()
     conn.close()
 
@@ -101,17 +110,20 @@ def update_expense(expense_id: int, expense: Expense):
         raise HTTPException(status_code=404, detail="Expense not found")
     return {"message": f"Expense {expense_id} updated"}
 
+
 @app.delete("/expenses/{expense_id}")
-def delete_expense(expense_id : int):
-    conn=get_connection()
-    cur=conn.cursor()
-    cur.execute("DELETE FROM expenses WHERE id = ? " , (expense_id,))
-    updated = cur.rowcount
+def delete_expense(expense_id: int):
+    conn = get_connection()
+    cur = conn.cursor()
+    cur.execute("DELETE FROM expenses WHERE id = ?", (expense_id,))
+    deleted = cur.rowcount
     conn.commit()
     conn.close()
-    if updated == 0:
-            raise HTTPException(status_code=404, detail="Expense not found")
+
+    if deleted == 0:
+        raise HTTPException(status_code=404, detail="Expense not found")
     return {"message": f"Expense {expense_id} deleted"}
+
 
 @app.get("/summary")
 def summary():
@@ -125,5 +137,4 @@ def summary():
     rows = cur.fetchall()
     conn.close()
 
-
-    return {"total": total, "by_category": build_by_category(rows)}    
+    return {"total": total, "by_category": build_by_category(rows)}
