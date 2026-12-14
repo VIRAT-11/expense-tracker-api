@@ -35,3 +35,10 @@ python -m pytest
 
 ## Tech used
 Python, FastAPI, Pydantic, SQLite, pytest
+
+## Run with Docker
+```
+docker build -t expense-api .
+docker run -p 8000:8000 expense-api
+```
+Then open http://127.0.0.1:8000/docs
