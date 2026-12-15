@@ -1,10 +1,10 @@
 import sqlite3
-
+import os
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
 app = FastAPI()
-DB_NAME = "expense.db"
+DB_NAME = os.getenv("DB_PATH", "expense.db")
 
 
 class Expense(BaseModel):
