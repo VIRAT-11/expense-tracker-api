@@ -42,3 +42,9 @@ docker build -t expense-api .
 docker run -p 8000:8000 -e DB_PATH=/data/expense.db -v expense-data:/data expense-api
 ```
 Then open http://127.0.0.1:8000/docs
+
+## Run with Docker Compose
+'''
+docker compose up --build
+
+'''
